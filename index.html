@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漢字靈魂：禪意園林</title>
+    <style>
+        :root {
+            --turquoise: #26A69A;
+            --porcelain: #F5F5F5;
+            --wood: #8D6E63;
+            --accent: #FFAB91;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--porcelain);
+            font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+            color: #333;
+        }
+
+        /* 佈局容器 */
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* 上方園林區 */
+        #garden-view {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(to bottom, #E0F2F1, var(--porcelain));
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-bottom: 2px solid #ddd;
+        }
+
+        #garden-svg {
+            width: 80%;
+            max-width: 500px;
+            height: auto;
+        }
+
+        .garden-element {
+            transition: all 1.5s ease;
+            opacity: 0.1;
+            filter: grayscale(100%);
+        }
+
+        .garden-element.active {
+            opacity: 1;
+            filter: grayscale(0%);
+        }
+
+        /* 下方遊戲區 */
+        #ui-view {
+            flex: 1;
+            position: relative;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+        }
+
+        #particle-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 遊戲元素 */
+        #target-word-container {
+            font-size: 80px;
+            color: var(--wood);
+            border: 4px dashed var(--wood);
+            width: 120px;
+            height: 120px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.5);
+            z-index: 1;
+        }
+
+        #radical-options {
+            display: flex;
+            gap: 20px;
+            z-index: 1;
+        }
+
+        .radical-card {
+            width: 70px;
+            height: 70px;
+            background: var(--turquoise);
+            color: white;
+            font-size: 36px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .radical-card:hover {
+            transform: scale(1.1);
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* 錯誤震動 */
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        /* 資訊介面 */
+        #info-bar {
+            position: absolute;
+            top: 10px;
+            width: 90%;
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            z-index: 10;
+        }
+
+        /* 成功彈窗 */
+        #overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.9);
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 20px;
+            background: var(--turquoise);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="garden-view">
+        <div id="info-bar">
+            <span>關卡: <span id="lvl-num">1</span>/10</span>
+            <span>失誤: <span id="err-num">0</span></span>
+            <span id="mute-btn" style="cursor:pointer">🎵 音樂已關</span>
+        </div>
+        
+        <svg id="garden-svg" viewBox="0 0 200 200">
+            <path id="pond" class="garden-element" d="M20,150 Q100,180 180,150" stroke="#4FC3F7" fill="none" stroke-width="8" stroke-linecap="round"/>
+            <rect id="tree1" class="garden-element" x="30" y="80" width="10" height="70" fill="#8D6E63"/>
+            <circle id="leaves1" class="garden-element" cx="35" cy="70" r="25" fill="#66BB6A"/>
+            <rect id="tree2" class="garden-element" x="150" y="90" width="8" height="60" fill="#8D6E63"/>
+            <circle id="leaves2" class="garden-element" cx="154" cy="80" r="20" fill="#81C784"/>
+            <circle id="flower1" class="garden-element" cx="80" cy="160" r="5" fill="#F06292"/>
+            <circle id="flower2" class="garden-element" cx="120" cy="170" r="5" fill="#F06292"/>
+            <circle id="flower3" class="garden-element" cx="50" cy="155" r="4" fill="#FFD54F"/>
+            <path id="cloud" class="garden-element" d="M140,40 Q160,20 180,40" stroke="#FFF" stroke-width="5" fill="none"/>
+            <text id="zen-txt" class="garden-element" x="65" y="110" font-size="12" fill="#999">園林靜好</text>
+        </svg>
+    </div>
+
+    <div id="ui-view">
+        <canvas id="particle-canvas"></canvas>
+        <div id="target-word-container">分</div>
+        <div id="radical-options">
+            </div>
+    </div>
+</div>
+
+<div id="overlay">
+    <h1 style="color: var(--turquoise);">園林重現生機</h1>
+    <p style="font-size: 24px;">心靈歸於寧靜</p>
+    <p id="final-stats"></p>
+    <button onclick="location.reload()">重啟園林</button>
+</div>
+
+<script>
+    // 遊戲資料 (TOCFL A1 字庫)
+    const gameData = [
+        { body: "分", correctRadicals: ["心", "刀"], distractor: "木", target: "忍/切" },
+        { body: "也", correctRadicals: ["人", "女", "土"], distractor: "火", target: "他/她/地" },
+        { body: "子", correctRadicals: ["女", "宀"], distractor: "手", target: "好/字" },
+        { body: "口", correctRadicals: ["木", "門", "口"], distractor: "金", target: "杏/問/回" },
+        { body: "寸", correctRadicals: ["木", "日", "亻"], distractor: "水", target: "村/時/付" },
+        { body: "門", correctRadicals: ["日", "木", "心"], distractor: "月", target: "間/閒/悶" },
+        { body: "青", correctRadicals: ["水", "日", "心"], distractor: "土", target: "清/晴/情" },
+        { body: "馬", correctRadicals: ["女", "口", "亻"], distractor: "金", target: "媽/嗎/碼" },
+        { body: "及", correctRadicals: ["口", "手", "艸"], distractor: "木", target: "吸/級/笈" },
+        { body: "主", correctRadicals: ["人", "水", "木"], distractor: "火", target: "住/注/柱" }
+    ];
+
+    let currentLevel = 0;
+    let errors = 0;
+    let isMuted = true;
+    const bgm = new Audio('audio/bgm.mp3'); 
+    bgm.loop = true;
+
+    // DOM 元素
+    const targetBody = document.getElementById('target-word-container');
+    const radicalOptions = document.getElementById('radical-options');
+    const lvlDisplay = document.getElementById('lvl-num');
+    const errDisplay = document.getElementById('err-num');
+    const gardenElements = document.querySelectorAll('.garden-element');
+
+    // 初始化關卡
+    function initLevel() {
+        const data = gameData[currentLevel];
+        targetBody.textContent = data.body;
+        lvlDisplay.textContent = currentLevel + 1;
+        
+        // 生成部首選項 (1個正確 + 1個干擾)
+        const currentCorrect = data.correctRadicals[Math.floor(Math.random() * data.correctRadicals.length)];
+        const pool = [currentCorrect, data.distractor];
+        pool.sort(() => Math.random() - 0.5); // 隨機排序
+
+        radicalOptions.innerHTML = '';
+        pool.forEach(rad => {
+            const div = document.createElement('div');
+            div.className = 'radical-card';
+            div.textContent = rad;
+            div.onclick = () => checkAnswer(rad, currentCorrect, div);
+            radicalOptions.appendChild(div);
+        });
+    }
+
+    function checkAnswer(selected, correct, element) {
+        if (selected === correct) {
+            // 成功：觸發園林進化
+            gardenElements[currentLevel].classList.add('active');
+            createSuccessParticles();
+            
+            currentLevel++;
+            if (currentLevel < gameData.length) {
+                setTimeout(initLevel, 800);
+            } else {
+                showEndScreen();
+            }
+        } else {
+            // 失敗：記錄錯誤並震動
+            errors++;
+            errDisplay.textContent = errors;
+            element.classList.add('shake');
+            setTimeout(() => element.classList.remove('shake'), 500);
+        }
+    }
+
+    function showEndScreen() {
+        document.getElementById('overlay').style.display = 'flex';
+        document.getElementById('final-stats').textContent = `修煉完成，總計失誤: ${errors} 次`;
+    }
+
+    // 粒子系統 (Canvas)
+    const canvas = document.getElementById('particle-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight / 2;
+    }
+    window.onresize = resize;
+    resize();
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x; this.y = y;
+            this.size = Math.random() * 3 + 1;
+            this.speedX = Math.random() * 3 - 1.5;
+            this.speedY = Math.random() * 3 - 1.5;
+            this.color = color;
+            this.alpha = 1;
+        }
+        update() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            this.alpha -= 0.01;
+        }
+        draw() {
+            ctx.globalAlpha = this.alpha;
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function createSuccessParticles() {
+        for(let i=0; i<30; i++) {
+            particles.push(new Particle(window.innerWidth/2, canvas.height/2, '#26A69A'));
+        }
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 背景微光粒子
+        if(Math.random() < 0.1) {
+            particles.push(new Particle(Math.random()*canvas.width, Math.random()*canvas.height, '#FFF9C4'));
+        }
+        
+        particles.forEach((p, index) => {
+            p.update();
+            p.draw();
+            if(p.alpha <= 0) particles.splice(index, 1);
+        });
+        requestAnimationFrame(animate);
+    }
+
+    // 音樂控制
+    document.getElementById('mute-btn').onclick = function() {
+        if(isMuted) {
+            bgm.play().catch(e => console.log("需點擊頁面以啟動音樂"));
+            this.textContent = "🎵 音樂已開";
+        } else {
+            bgm.pause();
+            this.textContent = "🎵 音樂已關";
+        }
+        isMuted = !isMuted;
+    };
+
+    initLevel();
+    animate();
+
+</script>
+</body>
+</html>
